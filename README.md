@@ -5,8 +5,10 @@ served over the [Wyoming](https://github.com/OHF-Voice/wyoming) protocol. CPU on
 
 ## Run
 
-Copy this folder to a machine Home Assistant can reach (or the one it runs on), then:
+On a machine Home Assistant can reach (or the one it runs on), with Git and Docker Compose:
 
+    git clone https://github.com/jarekmor/TinyASR_HomeAssistant.git
+    cd TinyASR_HomeAssistant
     docker compose up -d --build
     docker compose logs -f
 
@@ -20,6 +22,9 @@ In Home Assistant:
 2. Settings → Voice assistants → your assistant: language Polish, Speech-to-text **tinyasr**.
 
 Wyoming has no password or encryption: don't expose port 10300 to the internet.
+
+To update, run `git pull` and `docker compose up -d --build` in the same folder. If you have changed `phrases.txt`
+or `compose.yaml`, `git stash` before and `git stash pop` after `git pull` keeps your changes.
 
 ## Hardware
 
