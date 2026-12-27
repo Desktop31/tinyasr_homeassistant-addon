@@ -21,6 +21,14 @@ In Home Assistant:
 
 Wyoming has no password or encryption: don't expose port 10300 to the internet.
 
+## Hardware
+
+One image for every 64-bit Intel and AMD CPU: TinyASR checks the CPU when it starts and uses the fastest code it has
+for it (AVX-512, AVX2, AVX or SSSE3). There is nothing to choose when building.
+
+The SSSE3 code, for CPUs without AVX such as Celeron J and N models, is our addition: `patches/sse.patch`, applied to
+TinyASR during the build.
+
 ## Settings
 
 In `command:` in `compose.yaml`; apply with `docker compose up -d`.
@@ -34,18 +42,23 @@ In `command:` in `compose.yaml`; apply with `docker compose up -d`.
 | `--debug` | off | log what was said |
 
 Another language: set `MODEL` to a name from TinyASR's `models/` (e.g. `docker compose build --build-arg MODEL=fr-de`)
-and change `--language`. Newer TinyASR: change `TINYASR_REV` in the `Dockerfile`.
+and change `--language`. Newer TinyASR: change `TINYASR_REV` in the `Dockerfile`
+(if the build then stops at `git apply`, the patch needs updating).
 
 ## Development
 
     git clone --depth 1 --filter=blob:none --sparse https://github.com/dkaraush/tinyasr.git vendor/tinyasr
     git -C vendor/tinyasr sparse-checkout set src include
+    git -C vendor/tinyasr apply ../../patches/sse.patch
     cargo test --release
 
     # end to end, against a running server
     python3 tests/fetch_audio.py testdata
     uv run --no-project --with piper-tts --with numpy tests/make_commands.py testdata/voice/gosia.onnx testdata/commands
     uv run --no-project --with wyoming --with numpy tests/test_server.py 127.0.0.1 10300 testdata --show
+
+    # two versions side by side, on ports 10300 and 10301
+    uv run --no-project --with wyoming tests/compare.py 127.0.0.1 10300 10301 testdata
 
 ## Licence
 

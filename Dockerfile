@@ -14,6 +14,10 @@ RUN git init -q vendor/tinyasr && cd vendor/tinyasr \
     && gunzip -c "models/$MODEL.tzf.gz" > /models/model.tzf \
     && gunzip -c models/silero_vad.onnx.gz > /models/silero_vad.onnx
 
+# our changes to TinyASR; the build stops here if one no longer fits a newer TINYASR_REV
+COPY patches ./patches
+RUN cd vendor/tinyasr && git apply --verbose ../../patches/*.patch
+
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN cargo build --release --locked
