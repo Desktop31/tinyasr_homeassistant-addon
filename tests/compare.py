@@ -36,6 +36,6 @@ async def main():
         print(f"{1000 * ta:6.0f} ms {1000 * tb:6.0f} ms  {a}" + ("" if a == b else f"\n{'':20} {b}"))
     for p, t in zip(PORTS, total):
         print(f"port {p}: {1000 * t / len(files):.0f} ms per command, {1000 * t / audio:.0f} ms per second of audio")
-    print(f"{total[0] / total[1]:.1f} times as fast; same text in {same} of {len(files)}")
+    print(f"port {PORTS[1]} is {total[0] / total[1]:.1f} times as fast as port {PORTS[0]}; same text in {same} of {len(files)}")
 
 asyncio.run(main())

@@ -1,5 +1,5 @@
 diff --git a/src/kernels.rs b/src/kernels.rs
-index 3d3684f..9432689 100644
+index 3d3684f..d67fc37 100644
 --- a/src/kernels.rs
 +++ b/src/kernels.rs
 @@ -1460,8 +1460,8 @@ pub fn path() -> Path {
@@ -9,7 +9,7 @@ index 3d3684f..9432689 100644
 -        // the integer arithmetic of the ARM kernels: x86-64 with AVX by default (its own kernels, the same results),
 -        // TINYASR_INT8=scalar (portable); TINYASR_INT8=0 or no AVX: f32
 +        // the integer arithmetic of the ARM kernels: x86-64 with SSSE3 by default (its own kernels, the same
-+        // results), TINYASR_INT8=scalar (portable); TINYASR_INT8=0 or no SSSE3: f32
++        // results; without `std` only with AVX), TINYASR_INT8=scalar (portable); TINYASR_INT8=0 or no SSSE3: f32
          #[cfg(feature = "std")]
          {
              static P: std::sync::OnceLock<Path> = std::sync::OnceLock::new();
@@ -155,3 +155,42 @@ index 3d3684f..9432689 100644
          if x86() >= X86::Avx2 {
              kerns.push(IntX86::Avx2);
              if std::arch::is_x86_feature_detected!("avxvnni") {
+@@ -5583,6 +5641,38 @@ mod tests {
+         }
+     }
+ 
++    /// `act_sse2` gives `quant8`'s codes, their sums and the scales on every CPU, also where `ActX::new` picks AVX.
++    #[cfg(target_arch = "x86_64")]
++    #[test]
++    #[allow(unsafe_code)]
++    fn x86_act_sse2_codes() {
++        let mut seed = 34;
++        for &(m, k, g) in &[(1, 64, 16), (3, 96, 32), (2, 96, 48), (5, 256, 64), (2, 1152, 1152)] {
++            let ng = k / g;
++            let mut a: Vec<f32> = (0..m * k).map(|_| rnd(&mut seed) * 3.0).collect();
++            // max 127, so v * inv is v exactly: ties and signed zeros; then a group of zeros
++            a[..16].copy_from_slice(&[127.0, -0.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 126.5, -126.5, 0.49999997, -0.49999997, 3.0, -127.0, 0.0, 64.5]);
++            if m * ng > 1 {
++                a[g..2 * g].fill(0.0);
++            }
++            let (mut q, mut s, mut sum) = (vec![0i8; m * k], vec![0f32; m * ng], vec![0i32; m * ng]);
++            // SAFETY: a holds m rows of k, q m x k, s and sum m x ng; SSE2 is part of every x86-64.
++            unsafe { x86::act_sse2(&a, m, k, g, &mut q, &mut s, &mut sum) };
++            for c in 0..m * ng {
++                let x = &a[c * g..(c + 1) * g];
++                let max = absmax(x);
++                let inv = if max > 0.0 { 127.0 / max } else { 0.0 };
++                let mut want = vec![0i8; g];
++                for (w, v) in want.chunks_mut(8).zip(x.chunks(8)) {
++                    quant8(v, inv, w);
++                }
++                assert_eq!(&q[c * g..(c + 1) * g], &want[..], "m{m} k{k} g{g} group {c}");
++                assert_eq!(s[c].to_bits(), (max / 127.0).to_bits(), "m{m} k{k} g{g} group {c}");
++                assert_eq!(sum[c], want.iter().map(|&v| v as i32).sum::<i32>(), "m{m} k{k} g{g} group {c}");
++            }
++        }
++    }
++
+     /// x86-64 activation codes are `quant8`'s, ties (half away from zero) and signed zeros included.
+     #[cfg(target_arch = "x86_64")]
+     #[test]

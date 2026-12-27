@@ -24,7 +24,8 @@ Wyoming has no password or encryption: don't expose port 10300 to the internet.
 ## Hardware
 
 One image for every 64-bit Intel and AMD CPU: TinyASR checks the CPU when it starts and uses the fastest code it has
-for it (AVX-512, AVX2, AVX or SSSE3). There is nothing to choose when building.
+for it (AVX-512, AVX2, AVX or SSSE3). There is nothing to choose when building. Very old CPUs without SSSE3 (AMD
+Athlon 64, Phenom II) work too, but several times slower.
 
 The SSSE3 code, for CPUs without AVX such as Celeron J and N models, is our addition: `patches/sse.patch`, applied to
 TinyASR during the build.
@@ -47,8 +48,10 @@ and change `--language`. Newer TinyASR: change `TINYASR_REV` in the `Dockerfile`
 
 ## Development
 
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/dkaraush/tinyasr.git vendor/tinyasr
+    # TinyASR at the commit the Dockerfile uses, with our patch
+    git clone --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr.git vendor/tinyasr
     git -C vendor/tinyasr sparse-checkout set src include
+    git -C vendor/tinyasr checkout "$(sed -n 's/^ARG TINYASR_REV=//p' Dockerfile)"
     git -C vendor/tinyasr apply ../../patches/sse.patch
     cargo test --release
 
