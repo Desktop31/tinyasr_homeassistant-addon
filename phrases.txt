@@ -1,0 +1,4 @@
+# Words and names to favour, one per line: devices, rooms, scenes.
+# Keep it short, and only add what is misheard. Apply with: docker compose restart
+włącz
+wyłącz

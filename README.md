@@ -1,0 +1,52 @@
+# wyoming-tinyasr
+
+Polish (also Czech and Slovak) speech-to-text for Home Assistant: [TinyASR](https://github.com/dkaraush/tinyasr)
+served over the [Wyoming](https://github.com/OHF-Voice/wyoming) protocol. CPU only.
+
+## Run
+
+Copy this folder to a machine Home Assistant can reach (or the one it runs on), then:
+
+    docker compose up -d --build
+    docker compose logs -f
+
+The build downloads TinyASR and its Polish model from a fixed commit; afterwards the server works offline.
+
+In Home Assistant:
+
+1. Settings → Devices & services → Add integration → **Wyoming Protocol**: the machine's IP, port `10300`.
+   (Home Assistant on the same machine with `network_mode: host`: use `127.0.0.1`, and bind the port to it in
+   `compose.yaml`.)
+2. Settings → Voice assistants → your assistant: language Polish, Speech-to-text **tinyasr**.
+
+Wyoming has no password or encryption: don't expose port 10300 to the internet.
+
+## Settings
+
+In `command:` in `compose.yaml`; apply with `docker compose up -d`.
+
+| option | default | |
+|---|---|---|
+| `--language` | the model's first | used when the client names none |
+| `--threads` | 4 | CPU threads; at most the number of fast cores |
+| `--beam` | 4 | 1 is fastest, 4 most accurate |
+| `--phrases` | | file with names to favour (`phrases.txt`) |
+| `--debug` | off | log what was said |
+
+Another language: set `MODEL` to a name from TinyASR's `models/` (e.g. `docker compose build --build-arg MODEL=fr-de`)
+and change `--language`. Newer TinyASR: change `TINYASR_REV` in the `Dockerfile`.
+
+## Development
+
+    git clone --depth 1 --filter=blob:none --sparse https://github.com/dkaraush/tinyasr.git vendor/tinyasr
+    git -C vendor/tinyasr sparse-checkout set src include
+    cargo test --release
+
+    # end to end, against a running server
+    python3 tests/fetch_audio.py testdata
+    uv run --no-project --with piper-tts --with numpy tests/make_commands.py testdata/voice/gosia.onnx testdata/commands
+    uv run --no-project --with wyoming --with numpy tests/test_server.py 127.0.0.1 10300 testdata --show
+
+## Licence
+
+GPL-3.0-or-later, as TinyASR and its models. Voice activity detection: Silero VAD (MIT).
