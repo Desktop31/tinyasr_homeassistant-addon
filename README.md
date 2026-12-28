@@ -28,6 +28,44 @@ Wyoming has no password or encryption: don't expose port 10300 to the internet.
 To update, run `git pull` and `docker compose up -d --build` in the same folder. If you have changed `phrases.txt`
 or `compose.yaml`, `git stash` before and `git stash pop` after `git pull` keeps your changes.
 
+## Language
+
+**Czech or Slovak:** the default model already has them. Choose the language in Home Assistant, under Settings → Voice
+assistants → your assistant. The server follows it.
+
+**Any other language** needs another model:
+
+1. In `compose.yaml`, replace `build: .` with the model, and set the language in `command:`. For English:
+
+   ```yaml
+   services:
+     tinyasr:
+       build:
+         context: .
+         args:
+           MODEL: en-es-it-pt
+       # ...
+       command: ["--language", "en", "--phrases", "/phrases.txt"]
+   ```
+
+2. In `phrases.txt`, replace the Polish words with ones in your language, or remove them.
+3. Run `docker compose up -d --build`.
+4. In Home Assistant, reload the TinyASR entry under Wyoming Protocol, then choose the language in your assistant.
+
+| `MODEL` | languages |
+|---|---|
+| `pl-cs-sk` (default) | Polish, Czech, Slovak |
+| `en-es-it-pt` | English, Spanish, Italian, Portuguese |
+| `fr-de` | French, German |
+| `en-ru-uk` | English, Russian, Ukrainian |
+| `nl-sv-no-da-is-af` | Dutch, Swedish, Norwegian, Danish, Icelandic, Afrikaans |
+| `hu-fi-et` | Hungarian, Finnish, Estonian |
+| `lt-lv` | Lithuanian, Latvian |
+
+More are in [TinyASR's `models/`](https://github.com/dkaraush/tinyasr/tree/main/models); leave out `.tzf.gz`. One server
+runs one model: for languages from two models, run two servers on different ports. This project is tested mainly in
+Polish.
+
 ## Hardware
 
 One image for every 64-bit Intel and AMD CPU: TinyASR checks the CPU when it starts and uses the fastest code it has
@@ -49,9 +87,8 @@ In `command:` in `compose.yaml`; apply with `docker compose up -d`.
 | `--phrases` | | file with names to favour (`phrases.txt`) |
 | `--debug` | off | log what was said |
 
-Another language: set `MODEL` to a name from TinyASR's `models/` (e.g. `docker compose build --build-arg MODEL=fr-de`)
-and change `--language`. Newer TinyASR: change `TINYASR_REV` in the `Dockerfile`
-(if the build then stops at `git apply`, the patch needs updating).
+Newer TinyASR: change `TINYASR_REV` in the `Dockerfile` (if the build then stops at `git apply`, the patch needs
+updating).
 
 ## Development
 
