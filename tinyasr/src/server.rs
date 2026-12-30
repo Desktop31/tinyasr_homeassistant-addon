@@ -3,6 +3,7 @@
 use std::io::{self, BufReader};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -15,8 +16,38 @@ const RATE: usize = 16_000;
 const MAX_SECONDS: usize = 120;
 /// A connection with nothing to say for this long is closed.
 const IDLE: Duration = Duration::from_secs(300);
+/// Bound thread and audio-buffer memory when clients misbehave.
+const MAX_CONNECTIONS: usize = 8;
+
+/// One permit for a connection; released even if its thread panics.
+struct ConnectionPermit(Arc<AtomicUsize>);
+
+impl Drop for ConnectionPermit {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+fn try_permit(active: &Arc<AtomicUsize>) -> Option<ConnectionPermit> {
+    let mut current = active.load(Ordering::Acquire);
+    loop {
+        if current >= MAX_CONNECTIONS {
+            return None;
+        }
+        match active.compare_exchange_weak(
+            current,
+            current + 1,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => return Some(ConnectionPermit(active.clone())),
+            Err(actual) => current = actual,
+        }
+    }
+}
 
 pub fn run(listener: TcpListener, rec: Arc<Recognizer>, debug: bool) {
+    let active = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
         let stream = match stream {
             Ok(s) => s,
@@ -26,8 +57,15 @@ pub fn run(listener: TcpListener, rec: Arc<Recognizer>, debug: bool) {
                 continue;
             }
         };
+        let Some(permit) = try_permit(&active) else {
+            if debug {
+                eprintln!("connection limit reached ({MAX_CONNECTIONS}); dropping client");
+            }
+            continue;
+        };
         let rec = rec.clone();
         let spawned = std::thread::Builder::new().spawn(move || {
+            let _permit = permit;
             if let Err(e) = serve(stream, &rec, debug) {
                 // clients drop the connection as they like; only say so when debugging
                 if debug || e.kind() == io::ErrorKind::InvalidData {
@@ -139,4 +177,20 @@ fn info(rec: &Recognizer) -> Value {
         "tts": [], "handle": [], "intent": [], "wake": [], "mic": [], "snd": [],
         "satellite": null,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connection_limit_releases_permits() {
+        let active = Arc::new(AtomicUsize::new(0));
+        let permits: Vec<_> = (0..MAX_CONNECTIONS)
+            .map(|_| try_permit(&active).unwrap())
+            .collect();
+        assert!(try_permit(&active).is_none());
+        drop(permits);
+        assert!(try_permit(&active).is_some());
+    }
 }
