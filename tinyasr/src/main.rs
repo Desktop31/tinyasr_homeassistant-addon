@@ -17,6 +17,7 @@ const USAGE: &str = "usage: wyoming-tinyasr --model FILE.tzf --vad silero_vad.on
   --threads N         CPU threads (4)
   --beam N            1: fastest, 4: most accurate (4)
   --phrases FILE      device and room names to favour, one per line
+  --phrase TEXT       add one context phrase (repeatable)
   --debug             log what was said";
 
 fn num<T: FromStr>(flag: &str, v: &str) -> Result<T, String> {
@@ -55,6 +56,7 @@ fn run() -> Result<(), String> {
             "--threads" => threads = num(&flag, &value()?)?,
             "--beam" => beam = num(&flag, &value()?)?,
             "--phrases" => phrases = read_phrases(&value()?)?,
+            "--phrase" => phrases.push(value()?),
             _ => return Err(format!("unknown option {flag}\n{USAGE}")),
         }
     }

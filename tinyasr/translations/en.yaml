@@ -1,0 +1,32 @@
+configuration:
+  model:
+    name: Speech model
+    description: >-
+      Language pack to use. The default Polish/Czech/Slovak model is bundled.
+      Other models are downloaded once from the pinned TinyASR source and
+      verified before use.
+  language:
+    name: Recognition language
+    description: >-
+      Language code passed to the selected model. It must be one of the codes
+      in the model name; for example, use en with en-es-it-pt.
+  threads:
+    name: CPU threads
+    description: Number of CPU threads used for recognition (1-32).
+  beam:
+    name: Beam size
+    description: Search width. Higher values can be more accurate but slower (1-16).
+  phrases:
+    name: Context phrases
+    description: >-
+      Optional device, room, and scene names to favour during recognition.
+      Add one phrase per entry.
+  debug_logging:
+    name: Debug logging
+    description: Log recognized requests and connection errors. Avoid leaving this enabled.
+network:
+  10300/tcp:
+    name: Wyoming port
+    description: >-
+      Optional host port for external Wyoming clients. Home Assistant discovers
+      the app internally, so this can normally stay disabled.

@@ -1,5 +1,7 @@
 *
 !Cargo.toml
 !Cargo.lock
+!models.json
+!run.sh
 !src
 !patches
